@@ -1,0 +1,35 @@
+module command.config
+import calcite.{GlobalCtx}
+import calcite.attrs.{command}
+import calcite.kit.{Text}
+import config.config.{Config}
+@command("clickmobs", requires: "clickmobs.config")
+pub fn get_config(ctx: GlobalCtx, input: String, option: String = "", setting: String = "") -> Text ! Text {
+    if input == "path" {
+        return Text.parse("<gold>[⚒]</gold> <green>The config file is located at: <white>plugins/clickmobs/config.toml</white></green>")
+    }
+    if input == "reload" {
+        return Text.parse("<gold>[⚒]</gold> <green>Run <white>/plugin reload clickmobs</white> to reload the config.</green>")
+    }
+    if input == "set" {
+        _ = setting
+        fail Text.plain("Calcite's plugin API does not allow writing config.toml. Edit plugins/clickmobs/config.toml and run /plugin reload clickmobs.")
+    }
+    if input != "get" { fail Text.plain("Usage: /clickmobs get <option> | set <option> <value> | reload | path") }
+    let cfg = try Config.get(ctx)
+    let shown = match option {
+        "language" => cfg.language,
+        "check_update" => if cfg.check_update { "true" } else { "false" },
+        "per_mob_permissions" => if cfg.per_mob_permissions { "true" } else { "false" },
+        "enable_dispensers" => if cfg.enable_dispensers { "true" } else { "false" },
+        "whitelisted_mobs" => cfg.whitelisted_mobs.join(", "),
+        "blacklisted_mobs" => cfg.blacklisted_mobs.join(", "),
+        "blacklisted_items_in_hand" => cfg.blacklisted_items_in_hand.join(", "),
+        "custom_model_data" => cfg.custom_model_data.join(", "),
+        _ => fail Text.plain("Unknown config option: {option}"),
+    }
+    return Text.parse("<gold>[⚒]</gold> <green>Config option \"<bold>{option}</bold>\" has value <bold>{shown}</bold>.</green>")
+}
+
+
+

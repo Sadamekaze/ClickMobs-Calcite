@@ -1,0 +1,22 @@
+module config.config
+import calcite.attrs.{Access, config, permission}
+@permission("clickmobs.pickup")
+pub struct PickupPermission {}
+@permission("clickmobs.place")
+pub struct PlacePermission {}
+@permission("clickmobs.config", default: Access.Op)
+pub struct ConfigPermission {}
+
+@config
+pub struct Config {
+    pub language: String = "en_US"
+    pub check_update: bool = true
+    pub per_mob_permissions: bool = false
+    pub enable_dispensers: bool = true
+    pub whitelisted_mobs: List<String> = ["cow", "pig", "sheep"]
+    pub blacklisted_mobs: List<String> = ["?hostile", "wither", "ender_dragon"]
+    pub blacklisted_items_in_hand: List<String> = ["lead", "saddle"]
+    pub custom_model_data: List<String> = []
+}
+
+

@@ -1,0 +1,45 @@
+name: Submit ClickMobs to Studio
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      CALCITE_CREATOR_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published ClickMobs tag (vX.Y.Z)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  submit:
+    runs-on: ubuntu-24.04
+    environment: studio
+    concurrency: clickmobs-studio
+    timeout-minutes: 5
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Verify GitHub release bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p clickmobs.calcite
+          digest=$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name=="clickmobs.calcite") | .digest')
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "${digest#sha256:}  clickmobs.calcite" | sha256sum -c -
+      - name: Submit Mod Port for review
+        env:
+          CALCITE_CREATOR_KEY: ${{ secrets.CALCITE_CREATOR_KEY }}
+        run: python3 -I .github/publish.py

@@ -1,0 +1,113 @@
+name: ClickMobs CI
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          path: plugin
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ellipog/calcite
+          ref: f1d87082ffd0b58d79f211140ca115226d289bf3
+          path: calcite-upstream
+          sparse-checkout: plugins/sdk
+          persist-credentials: false
+      - name: Validate package, plugin and tag versions
+        working-directory: plugin
+        run: |
+          python3 - <<'PY'
+          import os, re, tomllib, pathlib
+          def read(name):
+              return pathlib.Path(name).read_text()
+          m = tomllib.loads(read('plugin.toml'))
+          p = tomllib.loads(read('calx.toml'))['package']
+          assert m['id'] == p['name'] == 'clickmobs'
+          assert m['directory']['port']['upstream'] == 'ClickMobs'
+          assert m['version'] == p['version'] and re.fullmatch(r'\d+\.\d+\.\d+', m['version'])
+          assert f'version: "{m["version"]}"' in read('src/main/clickmobs.calx')
+          if os.environ['GITHUB_REF_TYPE'] == 'tag':
+              assert os.environ['GITHUB_REF_NAME'] == 'v' + m['version']
+          PY
+      - name: Install Calx and WASM linker
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lld
+          curl -fsSL https://calxlang.com/install.sh | CALX_VERSION=0.1.0-nightly.202612220241 sh
+          echo "$HOME/.calx/bin" >> "$GITHUB_PATH"
+      - name: Build and validate WASM
+        working-directory: plugin
+        run: |
+          mkdir ../package ../dist
+          calx check src/main/clickmobs.calx
+          calx build --target wasm32 --release src/main/clickmobs.calx -o ../package/plugin.wasm
+          node -e "new WebAssembly.Module(require('fs').readFileSync('../package/plugin.wasm'))"
+          cp plugin.toml ../package/
+          mkdir ../package/assets
+          cp README.md ../package/assets/description.md
+      - name: Pack ClickMobs and corresponding source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download nightly-2026-12-21 -R ellipog/calcite -p calcite-linux-x64.tar.gz
+          echo '00d1b882619371fb939f0e39661bea3647dc868138051477f3f04bb576d16d2d  calcite-linux-x64.tar.gz' | sha256sum -c -
+          mkdir runtime
+          tar -xzf calcite-linux-x64.tar.gz -C runtime
+          runtime/calcite/calcite --pack-plugin package
+          unzip -t package.calcite
+          mv package.calcite dist/clickmobs.calcite
+          zip -qr dist/clickmobs-source.zip plugin calcite-upstream/plugins/sdk calcite-upstream/plugins/LICENSE -x 'plugin/.git/*'
+          cd dist
+          sha256sum clickmobs* > SHA256SUMS
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: clickmobs
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: clickmobs
+          path: dist
+      - name: Publish ClickMobs for Calcite
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: dist
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "ClickMobs for Calcite $GITHUB_REF_NAME" --generate-notes \
+            --notes '### Installation
+          Download **clickmobs.calcite** and put it in your Calcite server’s **plugins/** folder. Remove any previous loose ClickMobs WASM and manifest files before restarting. Players need no client mod.
+
+          **clickmobs-source.zip** includes the source and SDK for developers. **SHA256SUMS** contains the file checksums.
+
+          [Configuration and limitations](https://github.com/Sadamekaze/ClickMobs-Calcite#settings) · [Original by Clickism](https://github.com/Clickism/ClickMobs) · GPL-3.0-only' \
+            clickmobs.calcite clickmobs-source.zip SHA256SUMS
+  studio:
+    needs: release
+    uses: ./.github/workflows/studio.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      CALCITE_CREATOR_KEY: ${{ secrets.CALCITE_CREATOR_KEY }}

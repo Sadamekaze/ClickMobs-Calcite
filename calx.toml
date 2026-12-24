@@ -1,0 +1,7 @@
+[package]
+name = "clickmobs"
+version = "0.1.1"
+allow_unsafe_modules = ["calcite.abi"]
+
+[dependencies]
+calcite = { path = "../calcite-upstream/plugins/sdk" }

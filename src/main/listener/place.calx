@@ -1,0 +1,57 @@
+module listener.place
+import calcite.{AbiError, BlockPos, Location, RegionCtx, World, Vec3, REGISTRY_ENTITY_TYPE, SOUND_CATEGORY_PLAYER, STATUS_BAD_ARGUMENT}
+import calcite.attrs.{Priority, on}
+import calcite.kit.{Event, Particle, from_bytes, to_bytes}
+import std.nbt.{Tag, parse_snbt}
+import predicate.rules.{field, number, text}
+import item.mob_item.{is_mob}
+import util.messages.{denied, say}
+@on("block_place", priority: Priority.Late)
+pub fn place(ctx: RegionCtx, e: Event) ! AbiError {
+    if try ctx.event_cancelled() { return }
+    let p = e.player("player") else return
+    let at = e.get<BlockPos>("pos") else return
+    let bag = try ctx.player_inventory(p)
+    let main = try ctx.player_selected_slot(p)
+    for slot in [main, 40u32] {
+        let bytes = try ctx.inventory_get(bag, slot)
+        if bytes.is_empty() { continue }
+        let stack = try from_bytes(bytes)
+        if not is_mob(stack) { continue }
+        try Event.cancel(ctx, true)
+        if try denied(ctx, p, "clickmobs.place") { return }
+        let data = field(field(field(stack, "components"), "minecraft:custom_data"), "PublicBukkitValues")
+        let kind = text(data, "clickmobs:type").to_lower_root()
+        let nbt = match parse_snbt(text(data, "clickmobs:nbt")) {
+            ok(value) => value,
+            err(_) => {
+                try say(ctx, p, "Failed to read mob data.", "Lesen der Dorfbewohnerdaten fehlgeschlagen.", false)
+                return
+            },
+        }
+        let player_at = try ctx.player_location(p)
+        let position = Vec3 { x: f64(at.x) + 0.5, y: f64(at.y) + 1.0, z: f64(at.z) + 0.5 }
+        let mob = try ctx.entity_spawn(World { raw: player_at.world }, try ctx.id_resolve(REGISTRY_ENTITY_TYPE, "minecraft:{kind}"), position, to_bytes(nbt))
+        try ctx.entity_teleport(mob, Location { world: player_at.world, x: position.x, y: position.y, z: position.z, yaw: (player_at.yaw + 360.0) % 360.0 - 180.0, pitch: 0.0 })
+        let count = number(stack, "count")
+        if count <= 1 { try ctx.inventory_set(bag, slot, []) }
+        else {
+            let Tag.Compound(original) = stack else fail AbiError { code: STATUS_BAD_ARGUMENT }
+            var fields = original.copy()
+            fields.insert(String("count"), Tag.Int(count - 1))
+            try ctx.inventory_set(bag, slot, to_bytes(Tag.Compound(fields)))
+        }
+        let world = World { raw: player_at.world }
+        try ctx.world_sound(world, "minecraft:entity.player.attack.weak", SOUND_CATEGORY_PLAYER, position, 1.0, 0.5)
+        let below = BlockPos { x: at.x, y: at.y - 1, z: at.z }
+        let block = try ctx.block_state_name(try ctx.block_get(world, below))
+        try ctx.particle_show(world, Particle.block(block).bytes(), position, Vec3 {}, 30, 0.0, 0, none)
+        return
+    }
+}
+
+
+
+
+
+

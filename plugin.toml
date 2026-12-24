@@ -1,0 +1,29 @@
+id = "clickmobs"
+name = "ClickMobs for Calcite"
+version = "0.1.1"
+api_version = "1.0"
+capabilities = ["commands", "events", "world_write"]
+
+[directory]
+summary = "Sneak and right-click to carry a mob as a head, then place it to release the mob."
+category = "gameplay"
+tags = ["mobs", "transport", "survival"]
+homepage = "https://github.com/Sadamekaze/ClickMobs-Calcite"
+source = "https://github.com/Sadamekaze/ClickMobs-Calcite"
+issues = "https://github.com/Sadamekaze/ClickMobs-Calcite/issues"
+license = "GPL-3.0-only"
+description_file = "assets/description.md"
+commands = ["/clickmobs get <option>", "/clickmobs path"]
+
+[directory.port]
+upstream = "ClickMobs"
+project_page = "https://modrinth.com/mod/clickmobs"
+authors = ["Clickism"]
+maintainers = ["Sadamekaze"]
+license_or_permission = "GPL-3.0-only"
+
+[[directory.compatibility]]
+mc_version = "26.4.1"
+protocol = 779
+calcite_version = "0.1.0"
+players = "no_client_install"

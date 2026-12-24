@@ -1,0 +1,13 @@
+module util.entity_names
+
+pub fn key(id: String) -> String {
+    return id.trim_prefix("minecraft:")
+}
+
+pub fn label(id: String) -> String {
+    var parts = List<String>()
+    for word in key(id).split("_") {
+        if not word.is_empty() { parts.push("{word[0..1].to_upper_root()}{word[1..word.len()]}") }
+    }
+    return parts.join(" ")
+}

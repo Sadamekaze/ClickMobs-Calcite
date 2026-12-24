@@ -1,0 +1,59 @@
+module item.mob_item
+import calcite.{AbiError, REGISTRY_ITEM, RegionCtx}
+import calcite.kit.{to_bytes}
+import std.nbt.{Tag}
+import config.config.{Config}
+import item.textures.{texture}
+import predicate.rules.{field, number, text}
+import util.entity_names.{key, label}
+import util.messages.{normalize_component}
+pub fn is_mob(stack: Tag) -> bool {
+    if text(stack, "id") != "minecraft:player_head" { return false }
+    let marker = field(field(field(field(stack, "components"), "minecraft:custom_data"), "PublicBukkitValues"), "clickmobs:entity")
+    if let Tag.Byte(_) = marker { return true }
+    return false
+}
+
+pub fn mob_item(ctx: RegionCtx, kind: String, nbt: Tag) -> List<u8> ! AbiError {
+    let cfg = try Config.get(ctx)
+    let mob = key(kind)
+    var title = label(kind)
+    let custom_name = normalize_component(field(nbt, "CustomName"))
+    if not custom_name.is_empty() { title = "\"{custom_name}\"" }
+    else if number(nbt, "Age") < 0 {
+        title = if cfg.language == "de_DE" { "Baby-{title}" } else { "Baby {title}" }
+    }
+    var data = LinkedMap<String, Tag>()
+    data.insert(String("clickmobs:entity"), Tag.Byte(1))
+    data.insert(String("clickmobs:type"), Tag.String(mob.to_upper_root()))
+    data.insert(String("clickmobs:nbt"), Tag.String(nbt.to_snbt()))
+    var custom = LinkedMap<String, Tag>()
+    custom.insert(String("PublicBukkitValues"), Tag.Compound(data))
+    var components = LinkedMap<String, Tag>()
+    components.insert(String("minecraft:custom_data"), Tag.Compound(custom))
+    var name = LinkedMap<String, Tag>()
+    name.insert(String("text"), Tag.String(title))
+    name.insert(String("color"), Tag.String("yellow"))
+    name.insert(String("italic"), Tag.Byte(0))
+    components.insert(String("minecraft:custom_name"), Tag.Compound(name))
+    let formatted = mob.replace("_", " ")
+    let lore: List<Tag> = if cfg.language == "de_DE" {
+        [Tag.String("§8Rechtsklick, um den {label(kind)}"), Tag.String("§8zurück zu platzieren.")]
+    } else { [Tag.String("§8Right click to place the {formatted} back.")] }
+    components.insert(String("minecraft:lore"), Tag.List(lore))
+    components.insert(String("minecraft:profile"), texture(mob))
+    var model: i32 = 0
+    for entry in cfg.custom_model_data {
+        let parts = entry.split("=")
+        if parts.len() == 2 and parts[0] == mob { model = i32.parse(parts[1]) ?? 0 }
+    }
+    if model != 0 {
+        var value = LinkedMap<String, Tag>()
+        value.insert(String("floats"), Tag.List([Tag.Float(f32.nearest(model))]))
+        components.insert(String("minecraft:custom_model_data"), Tag.Compound(value))
+    }
+    return try ctx.item_make(try ctx.id_resolve(REGISTRY_ITEM, "minecraft:player_head"), 1, to_bytes(Tag.Compound(components)))
+}
+
+
+

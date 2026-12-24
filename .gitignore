@@ -1,0 +1,23 @@
+# Calx and packaged plugin output
+.build/
+dist/
+*.calcite
+*.wasm
+*.dll
+*.dylib
+*.so
+*.h
+*.lib
+*.pdb
+
+# Generated differential test files and local Calcite server data
+tests/generated/
+tests/server/
+
+# Editor and operating system files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/

@@ -1,0 +1,17 @@
+// ClickMobs for Calcite, ported from Paper; see PARITY.md for known API limits.
+import calcite.attrs.{plugin}
+import config.config.{Config, PickupPermission, PlacePermission, ConfigPermission}
+import command.config.{GetConfig}
+import listener.pickup.{Pickup}
+import listener.place.{Place}
+
+@plugin(id: "clickmobs", name: "ClickMobs for Calcite", version: "0.1.1")
+pub struct ClickMobs {
+    config: Config
+    pickup_permission: PickupPermission
+    place_permission: PlacePermission
+    config_permission: ConfigPermission
+    pickup: Pickup
+    place: Place
+    get_config: GetConfig
+}

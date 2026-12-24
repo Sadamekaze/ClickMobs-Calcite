@@ -1,0 +1,37 @@
+module util.messages
+import calcite.{AbiError, Player, RegionCtx}
+import calcite.kit.{Text, has_permission}
+import std.nbt.{Tag}
+import config.config.{Config}
+import util.entity_names.{label, key}
+
+pub fn say(ctx: RegionCtx, p: Player, en: String, de: String, overlay: bool) ! AbiError {
+    let cfg = try Config.get(ctx)
+    let message = if cfg.language == "de_DE" { de.copy() } else { en.copy() }
+    try ctx.player_send(p, try Text.plain(message).component(ctx), overlay)
+}
+
+pub fn pickup_actionbar(ctx: RegionCtx, p: Player, kind: String) ! AbiError {
+    let cfg = try Config.get(ctx)
+    let mob = if cfg.language == "de_DE" { label(kind) } else { key(kind).replace("_", " ") }
+    let words = if cfg.language == "de_DE" { "Du hast einen {mob} aufgehoben" } else { "You picked up a {mob}" }
+    let markup = "<dark_green>↑</dark_green> <green>{words}</green>"
+    try ctx.player_send(p, try Text.parse(markup).component(ctx), true)
+}
+
+pub fn denied(ctx: RegionCtx, p: Player, node: String) -> bool ! AbiError {
+    if try has_permission(ctx, p, node) { return false }
+    try say(ctx, p, "You don't have permission to do this.", "Du bist nicht berechtigt, das zu tun.", false)
+    return true
+}
+
+pub fn normalize_component(tag: Tag) -> String {
+    return match tag {
+        Tag.String(value) => value.copy(),
+        Tag.Compound(fields) => {
+            if let Tag.String(value) = fields.find("text") { value.copy() }
+            else { String("") }
+        },
+        _ => String("")
+    }
+}

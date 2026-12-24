@@ -1,0 +1,62 @@
+import rules.{line_matches, matches}
+import std.nbt.{Tag, parse_snbt}
+
+fn nbt(s: String) -> Tag {
+    return match parse_snbt(s) { ok(t) => t, err(_) => panic("invalid fixture") }
+}
+
+@test
+fn defaults() {
+    assert(matches(["cow", "pig", "sheep"], "cow", nbt("\{\}")))
+    assert(not matches(["?hostile", "wither", "ender_dragon"], "cow", nbt("\{\}")))
+    assert(matches(["?hostile", "wither", "ender_dragon"], "zombie", nbt("\{\}")))
+}
+
+@test
+fn boolean_composition() {
+    assert(line_matches("not ?hostile ?baby", "cow", nbt("\{Age:-1\}")))
+    assert(not line_matches("not ?hostile ?baby", "cow", nbt("\{Age:0\}")))
+    assert(not line_matches("not ?hostile ?baby", "zombie", nbt("\{IsBaby:1b\}")))
+    assert(line_matches("?mob(creeper, zombie) ?nametagged(Friendly!)", "creeper", nbt("\{CustomName:'Friendly!'\}")))
+    assert(not line_matches("?mob(creeper, zombie) ?nametagged(Friendly!)", "cow", nbt("\{CustomName:'Friendly!'\}")))
+}
+
+@test
+fn malformed_rules_do_not_allow() {
+    assert(not line_matches("?", "cow", nbt("\{\}")))
+    assert(not line_matches("?unknown", "cow", nbt("\{\}")))
+    assert(not line_matches("not ?unknown", "cow", nbt("\{\}")))
+    assert(not line_matches("?mob", "cow", nbt("\{\}")))
+}
+
+@test
+fn case_semantics() {
+    assert(not line_matches("COW", "cow", nbt("\{\}")))
+    assert(line_matches("?mob(COW)", "cow", nbt("\{\}")))
+    assert(not line_matches("?nametagged(name)", "cow", nbt("\{CustomName:'Name'\}")))
+}
+
+@test
+fn entity_properties() {
+    assert(line_matches("?tamed ?silent ?leashed", "wolf", nbt("\{Owner:[I;1,2,3,4],Silent:1b,leash:\{X:0,Y:0,Z:0\}\}")))
+    assert(not line_matches("?nametagged", "wolf", nbt("\{\}")))
+    assert(line_matches("?nametagged", "wolf", nbt("\{CustomName:''\}")))
+}
+
+@test
+fn custom_data_types() {
+    let tag = nbt("\{BukkitValues:\{'test:int':3,'test:byte':3b,'test:string':'a','test:bool':1b\}\}")
+    assert(line_matches("?customdata(test:int)", "cow", tag))
+    assert(line_matches("?customdata(test:int=int[3])", "cow", tag))
+    assert(not line_matches("?customdata(test:int=byte[3])", "cow", tag))
+    assert(line_matches("?customdata(test:missing, test:string=string[a])", "cow", tag))
+    assert(line_matches("?customdata(test:bool=boolean[true])", "cow", tag))
+}
+
+@test
+fn snapshot_roundtrip() {
+    let before = nbt("\{id:'minecraft:villager',Health:7.5f,Age:-100,CustomName:'Trader',Offers:\{Recipes:[]\},Inventory:[\{id:'minecraft:emerald',count:9\}],BukkitValues:\{'test:tag':42L\}\}")
+    assert(nbt(before.to_snbt()) == before)
+}
+
+

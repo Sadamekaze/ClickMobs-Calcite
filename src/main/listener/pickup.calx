@@ -1,0 +1,74 @@
+module listener.pickup
+import calcite.{AbiError, Entity, RegionCtx, RegistryEntry, World, Vec3, REGISTRY_ENTITY_TYPE, SOUND_CATEGORY_PLAYER}
+import calcite.attrs.{Priority, on}
+import calcite.kit.{Event, Particle, from_bytes, to_bytes, has_permission}
+import std.nbt.{Tag}
+import config.config.{Config}
+import item.mob_item.{mob_item}
+import predicate.rules.{field, matches, text}
+import util.messages.{say, denied, pickup_actionbar}
+import util.entity_names.{key}
+@on("player_interact_entity", priority: Priority.Late)
+pub fn pickup(ctx: RegionCtx, e: Event) ! AbiError {
+    if try ctx.event_cancelled() { return }
+    let p = e.player("player") else return
+    if (e.get<i32>("hand") ?? 0) != 0 { return }
+    let raw = e.get<u64>("entity") else return
+    let entity = Entity { raw: raw }
+    let target = try ctx.entity_snapshot(entity)
+    if target.flags & 64 == 0 or target.flags & 128 != 0 { return }
+    let me = try ctx.entity_snapshot(try ctx.player_entity(p))
+    if me.flags & 2 == 0 or (try ctx.player_game_mode(p)) == 3 { return }
+    let bag = try ctx.player_inventory(p)
+    let slot = try ctx.player_selected_slot(p)
+    let held_bytes = try ctx.inventory_get(bag, slot)
+    let held = if held_bytes.is_empty() { Tag.End } else { try from_bytes(held_bytes) }
+    let material = key(text(held, "id"))
+    let cfg = try Config.get(ctx)
+    if material.ends_with("_harness") { return }
+    for blocked in cfg.blacklisted_items_in_hand {
+        if blocked == material or (blocked == "?all" and not material.is_empty() and material != "air") { return }
+    }
+    let kind = try ctx.id_name(RegistryEntry { raw: target.kind })
+    let nbt = try from_bytes(try ctx.entity_nbt_read(entity))
+    let white = matches(cfg.whitelisted_mobs, key(kind), nbt)
+    let black = matches(cfg.blacklisted_mobs, key(kind), nbt)
+    if not white and (black or (cfg.per_mob_permissions and not (try has_permission(ctx, p, "clickmobs.pickup.{key(kind)}")))) {
+        try say(ctx, p, "You can't pick up this mob", "Du kannst diesen Mob nicht aufheben", true)
+        return
+    }
+    if try denied(ctx, p, "clickmobs.pickup") { return }
+    try Event.cancel(ctx, true)
+    // The public API cannot recreate passenger trees. Refuse these rather than discard riders.
+    if let Tag.List(riders) = field(nbt, "Passengers") {
+        if not riders.is_empty() {
+            try say(ctx, p, "Failed to write mob data.", "Schreiben der Dorfbewohnerdaten fehlgeschlagen.", false)
+            return
+        }
+    }
+    let item = try mob_item(ctx, kind, nbt)
+    var destination: u32? = none
+    if material.is_empty() or material == "air" { destination = some(slot) }
+    else {
+        for candidate in 0u32..36u32 {
+            if (try ctx.inventory_get(bag, candidate)).is_empty() { destination = some(candidate); break }
+        }
+    }
+    if let dest = destination { try ctx.inventory_set(bag, dest, item) }
+    else {
+        var dropped = LinkedMap<String, Tag>()
+        dropped.insert(String("Item"), try from_bytes(item))
+        let at = try ctx.player_location(p)
+        _ = try ctx.entity_spawn(World { raw: at.world }, try ctx.id_resolve(REGISTRY_ENTITY_TYPE, "minecraft:item"), Vec3 { x: at.x, y: at.y, z: at.z }, to_bytes(Tag.Compound(dropped)))
+    }
+    try ctx.entity_remove(entity)
+    try pickup_actionbar(ctx, p, kind)
+    let player_at = try ctx.player_location(p)
+    let world = World { raw: player_at.world }
+    let effect_at = Vec3 { x: target.x, y: target.y + 0.25, z: target.z }
+    try ctx.particle_show(world, Particle.of("minecraft:sweep_attack").bytes(), effect_at, Vec3 {}, 1, 0.0, 0, none)
+    try ctx.world_sound(world, "minecraft:entity.player.attack.sweep", SOUND_CATEGORY_PLAYER, effect_at, 1.0, 0.5)
+}
+
+
+

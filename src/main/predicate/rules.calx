@@ -1,0 +1,106 @@
+// ClickMobs predicate semantics, GPL-3.0; see LICENSE.md.
+module predicate.rules
+import std.nbt.{Tag, parse_snbt}
+import std.regex.{Regex}
+
+pub fn field(tag: Tag, name: String) -> Tag {
+    let Tag.Compound(fields) = tag else return Tag.End
+    if let value = fields.find(name) { return value.copy() }
+    return Tag.End
+}
+
+pub fn text(tag: Tag, name: String) -> String {
+    let Tag.String(value) = field(tag, name) else return String("")
+    return value
+}
+
+pub fn number(tag: Tag, name: String) -> i32 {
+    return match field(tag, name) {
+        Tag.Byte(n) => i32(n), Tag.Short(n) => i32(n), Tag.Int(n) => n,
+        _ => 0,
+    }
+}
+
+pub fn hostile(kind: String) -> bool {
+    // Bukkit Monster membership, deliberately excludes Slime, Ghast and Phantom.
+    let kinds: List<String> = ["blaze", "bogged", "breeze", "cave_spider", "creaking", "creeper", "drowned", "elder_guardian", "enderman", "endermite", "evoker", "giant", "guardian", "hoglin", "husk", "illusioner", "piglin", "piglin_brute", "pillager", "ravager", "silverfish", "skeleton", "spider", "stray", "vex", "vindicator", "warden", "witch", "wither", "wither_skeleton", "zoglin", "zombie", "zombie_villager", "zombified_piglin", "parched", "camel_husk"]
+    return kinds.contains(kind)
+}
+
+fn custom_data(nbt: Tag, arg: String) -> bool {
+    let separator = arg.find("=")
+    let key = if let at = separator { arg[0..at] } else { arg.copy() }
+    let name = if key.contains(":") { key.copy() } else { "minecraft:{key}" }
+    let actual = field(field(nbt, "BukkitValues"), name)
+    let equal = separator else return actual != Tag.End
+    let typed = arg[equal + 1..arg.len()]
+    let opening = typed.find("[") else return false
+    if not typed.ends_with("]") { return false }
+    let raw = typed[opening + 1..typed.len() - 1]
+    let expected = match typed[0..opening].to_lower_root() {
+        "string" => Tag.String(raw),
+        "boolean" | "bool" => Tag.Byte(if raw.to_lower_root() == "true" { 1 } else { 0 }),
+        "byte" => match parse_snbt("{raw}b") { ok(t) => t, err(_) => return false },
+        "short" => match parse_snbt("{raw}s") { ok(t) => t, err(_) => return false },
+        "integer" | "int" => match parse_snbt(raw) { ok(t) => t, err(_) => return false },
+        "long" => match parse_snbt("{raw}L") { ok(t) => t, err(_) => return false },
+        "float" => match parse_snbt("{raw}f") { ok(t) => t, err(_) => return false },
+        "double" => match parse_snbt("{raw}d") { ok(t) => t, err(_) => return false },
+        _ => return false,
+    }
+    return actual == expected
+}
+
+fn single(name: String, args: List<String>, kind: String, nbt: Tag) -> bool? {
+    let answer = match name {
+        "all" => true,
+        "hostile" => hostile(kind),
+        "baby" => number(nbt, "Age") < 0 or number(nbt, "IsBaby") != 0,
+        "tamed" => field(nbt, "Owner") != Tag.End or field(nbt, "owner") != Tag.End or number(nbt, "Tame") != 0,
+        "silent" => number(nbt, "Silent") != 0,
+        "leashed" => field(nbt, "leash") != Tag.End or field(nbt, "Leash") != Tag.End,
+        "nametagged" => {
+            let custom = field(nbt, "CustomName")
+            custom != Tag.End and (args.is_empty() or text(nbt, "CustomName") == args[0])
+        },
+        "mob" => {
+            var found = false
+            for arg in args { if arg.to_lower_root() == kind.to_lower_root() { found = true } }
+            found
+        },
+        "customdata" => {
+            var found = false
+            for arg in args { if custom_data(nbt, arg) { found = true } }
+            found
+        },
+        _ => return none,
+    }
+    return some(answer)
+}
+
+pub fn line_matches(line: String, kind: String, nbt: Tag) -> bool {
+    if not line.contains("?") { return line == kind }
+    var regex = match Regex.new("(not\\s+)?\\?([a-z_]*)(?:\\((.+?)\\))?") { ok(r) => r, err(_) => return false }
+    let captures = regex.captures_all(line)
+    if captures.is_empty() { return false }
+    var answer = true
+    for capture in captures {
+        var args = List<String>()
+        if let raw = capture.get(3) {
+            for arg in raw.trim().split(",") { if not arg.trim().is_empty() { args.push(arg.trim()) } }
+        }
+        let value = single(capture.get(2) ?? String(""), args, kind, nbt) else return false
+        let negated = if let _ = capture.get(1) { true } else { false }
+        if value == negated { answer = false }
+    }
+    return answer
+}
+
+pub fn matches(lines: List<String>, kind: String, nbt: Tag) -> bool {
+    for line in lines { if line_matches(line, kind, nbt) { return true } }
+    return false
+}
+
+
+
+
