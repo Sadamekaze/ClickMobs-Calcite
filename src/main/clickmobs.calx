@@ -5,7 +5,7 @@ import command.config.{GetConfig}
 import listener.pickup.{Pickup}
 import listener.place.{Place}
 
-@plugin(id: "clickmobs", name: "ClickMobs for Calcite", version: "0.1.1")
+@plugin(id: "clickmobs", name: "ClickMobs for Calcite", version: "0.1.2")
 pub struct ClickMobs {
     config: Config
     pickup_permission: PickupPermission

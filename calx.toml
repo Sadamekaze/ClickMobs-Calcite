@@ -1,6 +1,6 @@
 [package]
 name = "clickmobs"
-version = "0.1.1"
+version = "0.1.2"
 allow_unsafe_modules = ["calcite.abi"]
 
 [dependencies]
