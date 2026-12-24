@@ -1,4 +1,4 @@
-# ClickMobs for Calcite (unofficial port)
+# Click Mobs (unofficial Calcite port)
 
 ClickMobs lets players pick up a mob and carry it as a custom player head. This is an unofficial [Calcite](https://github.com/ellipog/calcite) port of [Clickism's ClickMobs](https://github.com/Clickism/ClickMobs), available on [Modrinth](https://modrinth.com/mod/clickmobs). It is not yet a 1:1 replacement. Read [Known differences](#known-differences) before using it on an important world.
 

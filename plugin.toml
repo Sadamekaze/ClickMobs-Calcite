@@ -1,5 +1,5 @@
 id = "clickmobs"
-name = "ClickMobs for Calcite"
+name = "Click Mobs"
 version = "0.1.2"
 api_version = "1.20"
 capabilities = ["commands", "events", "world_write"]

@@ -1,6 +1,6 @@
 # Credits and license notice
 
-ClickMobs for Calcite is an unofficial port derived from the ClickMobs Paper plugin by Clickism.
+Click Mobs is an unofficial Calcite port derived from the ClickMobs Paper plugin by Clickism.
 
 - Original project: [ClickMobs by Clickism on GitHub](https://github.com/Clickism/ClickMobs), also published on [Modrinth](https://modrinth.com/mod/clickmobs).
 - Original license: GNU General Public License, version 3 (GPL-3.0), as published by the original project.

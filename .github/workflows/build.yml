@@ -89,14 +89,14 @@ jobs:
         with:
           name: clickmobs
           path: dist
-      - name: Publish ClickMobs for Calcite
+      - name: Publish Click Mobs
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: dist
         run: |
           sha256sum -c SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "ClickMobs for Calcite $GITHUB_REF_NAME" --generate-notes \
+            --title "Click Mobs $GITHUB_REF_NAME" --generate-notes \
             --notes '### Installation
           Download **clickmobs.calcite** and put it in your Calcite server’s **plugins/** folder. Remove any previous loose ClickMobs WASM and manifest files before restarting. Players need no client mod.
 
