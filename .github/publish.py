@@ -27,7 +27,9 @@ def studio(tool, **fields):
             raise SystemExit(f"Studio {tool} failed with HTTP {response.status}")
         result = json.load(response).get("result")
         if not result or result.get("isError"):
-            raise SystemExit(f"Studio rejected {tool}. Check the clickmobs Mod Port draft and creator permissions.")
+            message = (result or {}).get("content", [{}])[0].get("text", "Invalid MCP response")
+            reason = message.replace(key, "[redacted]").splitlines()[0][:360]
+            raise SystemExit(f"Studio rejected {tool}: {reason}")
         return result["structuredContent"]["data"]
     finally:
         client.close()
